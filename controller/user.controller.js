@@ -8,7 +8,6 @@ import bcrypt from "bcrypt"
 import User from "../model/user.model.js"
 import Token from "../model/token.model.js"
 import { formatBlogs } from "../utils/formatData.js"
-import savedDAO from "../dao/saved.dao.js"
 
 
 export default class userController {
@@ -33,7 +32,11 @@ export default class userController {
                 avatar: fileUrl
             })
             await usersDAO.createUser(data)
-            next()
+            
+            if(req.body.verify === "true")
+                next()
+            else
+                res.status(200).json("Create User without Email Successfully")
         } catch (e) {
             res.status(500).json({ error: e.message })
         }
@@ -43,7 +46,7 @@ export default class userController {
         try {
             const { email, password } = req.body
             const existingUser = await usersDAO.signIn(email)
-            
+
             if (!existingUser)
                 return res.status(400).json({
                     message: "Invalid Email",
@@ -69,7 +72,6 @@ export default class userController {
                 token: token
             })
             await tokenDAO.createToken(newRefreshToken)
-            const savedBlog = await savedDAO.findListSaved(existingUser._id)
 
             res.status(200).json({
                 token,
@@ -81,7 +83,8 @@ export default class userController {
                     email: existingUser.email,
                     role: existingUser.role,
                     avatar: existingUser.avatar,
-                    saveBlog: savedBlog
+                    saveBlog: existingUser.saveBlog,
+                    following: existingUser.following
                 },
             })
         } catch (e) {
@@ -189,5 +192,16 @@ export default class userController {
             res.status(500).json({ error: e.message })
         }
     }
-    
+
+    static async getUsers(req, res) {
+        try {
+            const currentUser = req.userId
+            const { name } = req.query
+            const users = await usersDAO.getUsers(currentUser, name)
+            
+            res.status(200).json(users)
+        } catch (e) {
+            res.status(500).json({ error: e.message })
+        }
+    }
 }

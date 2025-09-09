@@ -14,12 +14,12 @@ export default class savedController {
                 blog: new ObjectId(blogId)
             })
             
-            const savedId = await savedDAO.savedBlog(saved)
-            await usersDAO.addSavedBlogToUser(savedId, userId) 
+            await savedDAO.savedBlog(saved)
+            await usersDAO.addSavedBlogToUser(userId, blogId) 
 
-            const listSaved = await savedDAO.findListSaved(userId)
-            
-            res.status(200).json(listSaved)
+            const saveBlog = await usersDAO.findSavedBlogByUser(userId)   
+       
+            res.status(200).json(saveBlog)
         } catch (e) {
             res.status(500).json({ error: e.message })
         }
@@ -34,13 +34,12 @@ export default class savedController {
                 blog: new ObjectId(blogId)
             }
             
-            const savedId = await savedDAO.unSavedBlog(saved)
-            console.log("savedId: ", savedId);
-            await usersDAO.removeSavedBlogFromUser(savedId, userId) 
+            await savedDAO.unSavedBlog(saved)
+            await usersDAO.removeSavedBlogFromUser(userId, blogId) 
 
-            const listSaved = await savedDAO.findListSaved(userId)
+            const saveBlog = await usersDAO.findSavedBlogByUser(userId)
             
-            res.status(200).json(listSaved)
+            res.status(200).json(saveBlog)
         } catch (e) {
             res.status(500).json({ error: e.message })
         }

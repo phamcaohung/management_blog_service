@@ -48,12 +48,12 @@ export default class reactionController {
                 await blogsDAO.removeReactionFromBlog(blogId, reactionId)
 
             const blog = await blogsDAO.findById(blogId)
-            const formattedBlogs = {
-                ...blog,
-                createdAt: dayjs(blog.createdAt).fromNow()
+            const response = {
+                _id: blog._id,
+                reactions: blog.reactions
             }
             
-            res.status(200).json(formattedBlogs)
+            res.status(200).json(response)
         } catch (e) {
             res.status(500).json({ error: e.message })
         }

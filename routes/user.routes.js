@@ -13,6 +13,8 @@ const requireAuth = passport.authenticate("jwt", { session: false }, null)
 
 router.route("/signup").post(avatarUpload, usersController.createUser, sendVerificationEmail)
 
+router.get("/", requireAuth, decodeToken, usersController.getUsers)
+
 router.get("/auth/verify", verifyEmail)
 
 router.post("/signin", usersController.signin)
@@ -25,6 +27,6 @@ router.get("/profile/:id", requireAuth, decodeToken, usersController.getPublicUs
 
 router.patch("/:id/follow", requireAuth, decodeToken, relationshipController.followUser)
 
-router.patch("/:id/unfollow", requireAuth, decodeToken, relationshipController.unfollowUser)
+router.patch("/:id/un-follow", requireAuth, decodeToken, relationshipController.unfollowUser)
 
 export default router

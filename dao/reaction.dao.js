@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb"
+import { lookupUser } from "./pipeline.js"
 
 let reactionsCollection
 
@@ -35,25 +36,11 @@ export default class reactionsDAO {
         try {
             return await reactionsCollection.aggregate([
                 { $match: { _id: new ObjectId(id) } },
-                {
-                    $lookup: {
-                        from: "users",
-                        localField: "user",
-                        foreignField: "_id",
-                        as: "user"
-                    }
-                },
-                {
-                    $unwind: {
-                        path: "$user",
-                        preserveNullAndEmptyArrays: true
-                    }
-                },
+                ...lookupUser(),
                 {
                     $project: {
-                        content: 1,
                         blog: 1,
-                        updatedAt: 1,
+                        reaction: 1,
                         createdAt: 1,
                         "user.name": 1,
                         "user.avatar": 1

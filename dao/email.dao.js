@@ -15,8 +15,7 @@ export default class emailsDAO {
 
     static async createEmail(data) {
         try {
-            const result = await emailsCollection.insertOne(data)
-            return result
+            return await emailsCollection.insertOne(data)
         } catch (e) {
             throw new Error("Error creating email: " + e)
         }
@@ -24,7 +23,10 @@ export default class emailsDAO {
 
     static async findEmailByEmailAndCode(email, code) {
         try {
-            return await emailsCollection.findOne({ email: email, verificationCode: code})
+            const result = await emailsCollection.findOne(
+                { email: email, verificationCode: code},
+            )
+            return result._id
         } catch (e) {
             throw new Error("Error Find Email By Email And Code: " + e)
         }

@@ -23,24 +23,16 @@ export default class relationshipDAO {
         }
     }
 
-    static async create(followerId, followingId) {
+    static async create(data) {
         try {
-            const data = {
-                follower: new Object(followerId),
-                following: new Object(followingId)
-            }
-            await relationshipCollection.insertOne(data)
+            return await relationshipCollection.insertOne(data)
         } catch (e) {
             throw new Error("Error creating relationship: " + e);
         }
     }
 
-    static async delete(followerId, followingId) {
+    static async delete(data) {
         try {
-            const data = {
-                follower: new Object(followerId),
-                following: new Object(followingId)
-            }
             await relationshipCollection.deleteOne(data)
         } catch (e) {
             throw new Error("Error deleting relationship: " + e);

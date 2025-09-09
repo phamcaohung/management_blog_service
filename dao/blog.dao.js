@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb"
+import { lookupComment, lookupReaction, lookupUser, project } from "./pipeline.js"
 
 let blogsCollection
 
@@ -23,24 +24,23 @@ export default class blogsDAO {
         }
     }
 
+    static async updateBlog(id, data) {
+        try {
+            return await blogsCollection.updateOne(
+                { _id: new ObjectId(id) },
+                { $set: data }
+            )
+        } catch (e) {
+            throw new Error("Error Update Blogs: " + e)
+        }
+    }
+
     static async findById(id) {
         try {
-            const result = await blogsCollection.aggregate([
+            const pipeline = []
+            pipeline.push(
                 { $match: { _id: new ObjectId(id) } },
-                {
-                    $lookup: {
-                        from: "users",
-                        localField: "user",
-                        foreignField: "_id",
-                        as: "user"
-                    }
-                },
-                {
-                    $unwind: {
-                        path: "$user",
-                        preserveNullAndEmptyArrays: true
-                    }
-                },
+                ...lookupUser(),
                 {
                     $lookup: {
                         from: "comments",
@@ -57,45 +57,18 @@ export default class blogsDAO {
                         as: "reactions",
                     }
                 },
-                {
-                    $project: {
-                        content: 1,
-                        fileUrl: 1,
-                        fileType: 1,
-                        comments: 1,
-                        reactions: 1,
-                        createdAt: 1,
-                        "user.name": 1,
-                        "user.avatar": 1
-                    }
-                }
-            ]).toArray()
-            return result[0] || null
+                ...project()
+            )
+            const result = await blogsCollection.aggregate(pipeline).toArray()
+            return result[0]
         } catch (e) {
             throw new Error("Error Get Blogs: " + e)
         }
     }
 
-    static async getBlogsLast30Days(userId, last30Days) {
+    static async countBlogs() {
         try {
-            const data = [
-                {
-                    $match: {
-                        user: new ObjectId(userId),
-                        createdAt: { $gte: last30Days }
-                    }
-                },
-                { $count: "total" }
-            ]
-            return await blogsCollection.aggregate(data).toArray()
-        } catch (e) {
-            throw new Error("Error Get Blogs: " + e)
-        }
-    }
-
-    static async countBlogs(id) {
-        try {
-            return await blogsCollection.countDocuments({ user: new ObjectId(id) })
+            return await blogsCollection.countDocuments({})
         } catch (e) {
             throw new Error("Error Count Blogs: " + e)
         }
@@ -103,115 +76,30 @@ export default class blogsDAO {
 
     static async deleteBlogById(id) {
         try {
-            return await blogsCollection.deleteOne({ _id: id })
+            return await blogsCollection.deleteOne({ _id: new ObjectId(id) })
         } catch (e) {
             throw new Error("Error Delete Blogs: " + e)
         }
     }
 
-    static async getBlogs(skip, limit) {
+    static async getBlogs(content, skip, limit) {
         try {
-            return await blogsCollection.aggregate([
+            const pipeline = []
+            if (content) {
+                pipeline.push({
+                    $match: { content: { $regex: content.trim(), $options: 'i' } }
+                })
+            }
+            pipeline.push(
                 { $sort: { createdAt: -1 } },
                 { $skip: parseInt(skip) },
                 { $limit: parseInt(limit) },
-                //users
-                {
-                    $lookup: {
-                        from: "users",
-                        localField: "user",
-                        foreignField: "_id",
-                        as: "user"
-                    }
-                },
-                {
-                    $unwind: {
-                        path: "$user",
-                        preserveNullAndEmptyArrays: true
-                    }
-                },
-                //comments
-                {
-                    $lookup: {
-                        from: "comments",
-                        localField: "comments",
-                        foreignField: "_id",
-                        as: "comments",
-                        pipeline: [
-                            {
-                                $lookup: {
-                                    from: "users",
-                                    localField: "user",
-                                    foreignField: "_id",
-                                    as: "user"
-                                }
-                            },
-                            {
-                                $unwind: {
-                                    path: "$user",
-                                    preserveNullAndEmptyArrays: true
-                                }
-                            },
-                            {
-                                $project: {
-                                    content: 1,
-                                    createdAt: 1,
-                                    "user.name": 1,
-                                    "user.avatar": 1,
-                                }
-                            }
-                        ]
-                    }
-                },
-                //reactions
-                {
-                    $lookup: {
-                        from: "reactions",
-                        localField: "reactions",
-                        foreignField: "_id",
-                        as: "reactions",
-                        pipeline: [
-                            {
-                                $lookup: {
-                                    from: "users",
-                                    localField: "user",
-                                    foreignField: "_id",
-                                    as: "user"
-                                }
-                            },
-                            {
-                                $unwind: {
-                                    path: "$user",
-                                    preserveNullAndEmptyArrays: true
-                                }
-                            },
-                            {
-                                $project: {
-                                    reaction: 1,
-                                    createdAt: 1,
-                                    "user.name": 1,
-                                    "user.avatar": 1,
-                                    "user._id": 1
-                                }
-                            }
-                        ]
-                    }
-                },
-                //blogs
-                {
-                    $project: {
-                        content: 1,
-                        fileUrl: 1,
-                        fileType: 1,
-                        comments: 1,
-                        reactions: 1,
-                        createdAt: 1,
-                        "user.name": 1,
-                        "user.avatar": 1,
-                        "user._id": 1,
-                    }
-                }
-            ]).toArray()
+                ...lookupUser(),
+                ...lookupComment(),
+                ...lookupReaction(),
+                ...project()
+            )
+            return await blogsCollection.aggregate(pipeline).toArray()
         } catch (e) {
             throw new Error("Error Get Blogs: " + e)
         }
@@ -219,7 +107,8 @@ export default class blogsDAO {
 
     static async getBlogById(userId, last30Days) {
         try {
-            return await blogsCollection.aggregate([
+            const pipeline = []
+            pipeline.push(
                 {
                     $match: {
                         user: new ObjectId(userId),
@@ -227,105 +116,14 @@ export default class blogsDAO {
                     }
                 },
                 {
-                    $sort: { createdAt: -1 } 
+                    $sort: { createdAt: -1 }
                 },
-                //users
-                {
-                    $lookup: {
-                        from: "users",
-                        localField: "user",
-                        foreignField: "_id",
-                        as: "user"
-                    }
-                },
-                {
-                    $unwind: {
-                        path: "$user",
-                        preserveNullAndEmptyArrays: true
-                    }
-                },
-                //comments
-                {
-                    $lookup: {
-                        from: "comments",
-                        localField: "comments",
-                        foreignField: "_id",
-                        as: "comments",
-                        pipeline: [
-                            {
-                                $lookup: {
-                                    from: "users",
-                                    localField: "user",
-                                    foreignField: "_id",
-                                    as: "user"
-                                }
-                            },
-                            {
-                                $unwind: {
-                                    path: "$user",
-                                    preserveNullAndEmptyArrays: true
-                                }
-                            },
-                            {
-                                $project: {
-                                    content: 1,
-                                    createdAt: 1,
-                                    "user.name": 1,
-                                    "user.avatar": 1,
-                                }
-                            }
-                        ]
-                    }
-                },
-                //reactions
-                {
-                    $lookup: {
-                        from: "reactions",
-                        localField: "reactions",
-                        foreignField: "_id",
-                        as: "reactions",
-                        pipeline: [
-                            {
-                                $lookup: {
-                                    from: "users",
-                                    localField: "user",
-                                    foreignField: "_id",
-                                    as: "user"
-                                }
-                            },
-                            {
-                                $unwind: {
-                                    path: "$user",
-                                    preserveNullAndEmptyArrays: true
-                                }
-                            },
-                            {
-                                $project: {
-                                    reaction: 1,
-                                    createdAt: 1,
-                                    "user.name": 1,
-                                    "user.avatar": 1,
-                                    "user._id": 1
-                                }
-                            }
-                        ]
-                    }
-                },
-                //blogs
-                {
-                    $project: {
-                        content: 1,
-                        fileUrl: 1,
-                        fileType: 1,
-                        comments: 1,
-                        reactions: 1,
-                        createdAt: 1,
-                        "user.name": 1,
-                        "user.avatar": 1,
-                        "user._id": 1
-                    }
-                }
-            ]).toArray()
+                ...lookupUser(),
+                ...lookupComment(),
+                ...lookupReaction(),
+                ...project()
+            )
+            return await blogsCollection.aggregate(pipeline).toArray()
         } catch (e) {
             throw new Error("Error Get Blogs: " + e)
         }
@@ -339,6 +137,17 @@ export default class blogsDAO {
             )
         } catch (e) {
             throw new Error("Error Add Comment To Blog: " + e)
+        }
+    }
+
+    static async removeCommentFromBlog(blogId, commentId) {
+        try {
+            return await blogsCollection.updateOne(
+                { _id: new ObjectId(blogId) },
+                { $pull: { comments: new ObjectId(commentId) } }
+            )
+        } catch (e) {
+            throw new Error("Error Remove Comment From Blog: " + e)
         }
     }
 
@@ -365,4 +174,35 @@ export default class blogsDAO {
         }
     }
 
+    static async getBlogsFollowing(content, skip, limit, followingIds) {
+        try {
+            const pipeline = []
+            pipeline.push(
+                {
+                    $match: { user: { $in: followingIds.map(id => new ObjectId(id)) }}
+                },
+                { $sort: { createdAt: -1 } },
+                { $skip: parseInt(skip) },
+                { $limit: parseInt(limit) },
+                ...lookupUser()
+            )
+
+            if (content) {
+                pipeline.push({
+                    $match: { content: { $regex: content.trim(), $options: 'i' } }
+                })
+            }
+
+            pipeline.push(
+                ...lookupComment(),
+                ...lookupReaction(),
+                ...project()
+            )
+
+            return await blogsCollection.aggregate(pipeline).toArray()
+        } catch (e) {
+            throw new Error("Error Get Blog Following: " + e)
+        }
+    }
 }
+

@@ -35,44 +35,44 @@ export default class usersDAO {
         return await usersCollection.findOne({ _id: new ObjectId(id) })
     }
 
-    static async followingById(followerId, followingId) {
+    static async followingById(userId, followingId) {
         try {
             await usersCollection.findOneAndUpdate(
-                { _id: new ObjectId(followingId) },
-                { $addToSet: { followers: new ObjectId(followerId) } },
+                { _id: new ObjectId(userId) },
+                { $addToSet: { following: new ObjectId(followingId) } },
             )
         } catch (e) {
             throw new Error("Error Following By Id: " + e)
         }
     }
 
-    static async followerById(followerId, followingId) {
+    static async followerById(userId, followingId) {
         try {
             await usersCollection.findOneAndUpdate(
-                { _id: new ObjectId(followerId) },
-                { $addToSet: { following: new ObjectId(followingId) } },
+                { _id: new ObjectId(followingId) },
+                { $addToSet: { followers: new ObjectId(userId) } },
             )
         } catch (e) {
             throw new Error("Error Follower By Id: " + e)
         }
     }
 
-    static async unfollowingById(followerId, followingId) {
+    static async unfollowingById(userId, followingId) {
         try {
-            await usersCollection.findOneAndUpdate(
-                { _id: new ObjectId(followingId) },
-                { $pull: { followers: new ObjectId(followerId) } },
+            return await usersCollection.findOneAndUpdate(
+                { _id: new ObjectId(userId) },
+                { $pull: { following: new ObjectId(followingId) } },
             )
         } catch (e) {
             throw new Error("Error Unfollowing By Id: " + e)
         }
     }
 
-    static async unfollowerById(followerId, followingId) {
+    static async unfollowerById(userId, followingId) {
         try {
-            await usersCollection.findOneAndUpdate(
-                { _id: new ObjectId(followerId) },
-                { $pull: { following: new ObjectId(followingId) } },
+            return await usersCollection.findOneAndUpdate(
+                { _id: new ObjectId(followingId) },
+                { $pull: { followers: new ObjectId(userId) } },
             )
         } catch (e) {
             throw new Error("Error Unfollower By Id: " + e)
@@ -162,25 +162,64 @@ export default class usersDAO {
         }
     }
 
-    static async addSavedBlogToUser(saveId, userId) {
+    static async addSavedBlogToUser(userId, blogId) {
         try {
-            return usersCollection.findOneAndUpdate(
+            return await usersCollection.findOneAndUpdate(
                 { _id: new ObjectId(userId) },
-                { $addToSet: { saveBlog: new ObjectId(saveId) } }
+                { $addToSet: { saveBlog: new ObjectId(blogId) } },
             )
         } catch (e) {
             throw new Error("Error Add Save Blog: " + e)
         }
     }
 
-    static async removeSavedBlogFromUser(saveId, userId) {
+    static async removeSavedBlogFromUser(userId, blogId) {
         try {
             return await usersCollection.updateOne(
                 { _id: new ObjectId(userId) },
-                { $pull: { saveBlog: new ObjectId(saveId) } }
+                { $pull: { saveBlog: new ObjectId(blogId) } }
             )
         } catch (e) {
             throw new Error("Error Remove Save Blog: " + e)
+        }
+    }
+
+    static async getUsers(currentUser, name) {
+        try {
+            const query = { _id: { $ne: new ObjectId(currentUser)} }
+            if(name) 
+                query.name = { $regex: name.trim(), $options: "i" }
+
+            return await usersCollection.find(
+                query,
+                { projection: { name: 1, avatar: 1 } }
+            ).toArray()
+        } catch (e) {
+            throw new Error("Error Get Users: " + e)
+        }
+    }
+
+    static async findFollowingByUser(userId) {
+        try {
+            const result = await usersCollection.findOne(
+                { _id: new ObjectId(userId) },
+                { projection: { following: 1, _id: 0 }}
+            )
+            return result ? result.following : []
+        } catch (e) {
+            throw new Error("Error Get Following Users: " + e)
+        }
+    }
+
+    static async findSavedBlogByUser(userId) {
+        try {
+            const result = await usersCollection.findOne(
+                { _id: new ObjectId(userId) },
+                { projection: { saveBlog: 1, _id: 0 }}
+            )
+            return result ? result.saveBlog : []
+        } catch (e) {
+            throw new Error("Error Get Save Blog: " + e)
         }
     }
 }

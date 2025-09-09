@@ -39,4 +39,23 @@ export default class commentController {
             res.status(500).json({ error: e.message })
         }
     }
+
+    static async deleteComment(req, res) {
+        try {
+            const blogId = req.params.id
+            const commentId = req.params.commentId
+
+            await commentsDAO.deleteComment(commentId)
+            await blogsDAO.removeCommentFromBlog(blogId, commentId)
+
+            const response = {
+                _id: blogId,
+                commentId: commentId
+            }
+
+            res.status(200).json(response)
+        } catch (e) {
+            res.status(500).json({ error: e.message })
+        }
+    }
 }

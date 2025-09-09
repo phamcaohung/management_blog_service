@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb"
+import { lookupUser } from "./pipeline.js"
 
 let commentsCollection
 
@@ -22,9 +23,17 @@ export default class commentsDAO {
         }
     }
 
+    static async deleteComment(id) {
+        try {
+            return await commentsCollection.deleteOne({ _id: new ObjectId(id) })
+        } catch (e) {
+            throw new Error("Error Delele Comment: " + e)
+        }
+    }
+
     static async deleteComments(comments) {
         try {
-            return await deleteMany({ _id: { $in: comments.map((id) => new ObjectId(id)) }})
+            return await commentsCollection.deleteMany({ _id: { $in: comments.map((item) => new ObjectId(item._id)) }})
         } catch (e) {
             throw new Error("Error Delele Comments: " + e)
         }
@@ -34,20 +43,7 @@ export default class commentsDAO {
         try {
             return await commentsCollection.aggregate([
                 { $match: { _id: new ObjectId(id) } },
-                {
-                    $lookup: {
-                        from: "users",
-                        localField: "user",
-                        foreignField: "_id",
-                        as: "user"
-                    }
-                },
-                {
-                    $unwind: {
-                        path: "$user",
-                        preserveNullAndEmptyArrays: true
-                    }
-                },
+                ...lookupUser(),
                 {
                     $project: {
                         content: 1,
@@ -55,7 +51,8 @@ export default class commentsDAO {
                         updatedAt: 1,
                         createdAt: 1,
                         "user.name": 1,
-                        "user.avatar": 1
+                        "user.avatar": 1,
+                        "user._id": 1
                     }
                 }
             ]).next()

@@ -2,6 +2,7 @@ import express from 'express'
 import cors from 'cors'
 import userRouters from './routes/user.routes.js'
 import blogsRouters from './routes/blog.routes.js'
+import adminRouters from './routes/admin.routes.js'
 import passport from 'passport'
 import { fileURLToPath } from 'url'
 import path from 'path'
@@ -22,5 +23,6 @@ app.get('/', (req, res) => {
 
 app.use("/api/v1/users", userRouters)
 app.use("/api/v1/blogs", blogsRouters)
+app.use("/api/v1/admin", adminRouters)
 
 export default app

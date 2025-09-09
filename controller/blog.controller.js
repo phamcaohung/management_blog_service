@@ -11,7 +11,9 @@ import relativeTime from "dayjs/plugin/relativeTime.js"
 import { ObjectId } from "mongodb"
 import Blog from "../model/blog.model.js";
 import { formatBlogs } from "../utils/formatData.js";
-import savedDao from "../dao/saved.dao.js";
+import savedDAO from "../dao/saved.dao.js";
+import { fileURLToPath } from "url";
+import { promisify } from "util";
 
 
 dayjs.extend(utc)
@@ -33,7 +35,6 @@ export default class blogController {
             })
 
             const blogId = await blogsDAO.createBlog(newBlog)
-        
             const blog = await blogsDAO.findById(blogId)
 
             blog.createdAt = dayjs(blog.createdAt).fromNow()
@@ -47,31 +48,32 @@ export default class blogController {
     static async deleteBlog(req, res) {
         try {
             const id = req.params.id;
-            const blog = await blogsDAO.findById(id);
+            const blog = await blogsDAO.findById(id)
 
-            if (!blog)
-                return res.status(404).json({
-                    message: "Blog not found. It may have been deleted already"
-                })
+            const __filename = fileURLToPath(import.meta.url)
+            const __dirname = path.dirname(__filename)
 
             if (blog.fileUrl) {
                 const filename = path.basename(blog.fileUrl)
-                const filePath = path.join(__dirname, "../assets/userFiles", filename)
                 try {
-                    await fs.unlink(filePath)
+                    await promisify(fs.unlink)(
+                        path.join(__dirname, "../assets/userFiles", filename)
+                    )
                 } catch (e) {
-                    res.status(404).json({ message: "Blog not found. It may have been deleted already" })
+                    console.log(e.message);
                 }
             }
 
             if (blog.comments && blog.comments.length > 0)
                 await commentsDAO.deleteComments(blog.comments)
 
-            await usersDAO.deleteSaveBlog(blog_id)
+            await usersDAO.deleteSaveBlog(id)
 
-            await blogsDAO.deleteBlogById(blog_id)
+            await savedDAO.deleteBlogById(id)
 
-            res.status(200).json({ message: "Blog deleted successfully" })
+            await blogsDAO.deleteBlogById(id)
+
+            res.status(200).json(id)
         } catch (e) {
             res.status(500).json({ error: e.message })
         }
@@ -80,13 +82,13 @@ export default class blogController {
     static async getBlogs(req, res) {
         try {
             const userId = req.userId;
-            const { limit = 10, skip = 0 } = req.query
+            const { limit = 10, skip = 0, content } = req.query
 
-            const blogs = await blogsDAO.getBlogs(skip, limit)
+            const blogs = await blogsDAO.getBlogs(content, skip, limit)
 
             const formattedBlogs = formatBlogs(blogs, userId)
 
-            const totalBlogs = await blogsDAO.countBlogs(userId)
+            const totalBlogs = await blogsDAO.countBlogs()
 
             res.status(200).json({
                 formattedBlogs,
@@ -97,17 +99,10 @@ export default class blogController {
         }
     }
 
-    static async getBlogById(req, res) {
+    static async getBlog(req, res) {
         try {
             const blogId = req.params.id
-
             const blog = await blogsDAO.findById(blogId)
-            if (!blog) {
-                return res.status(404).json({ message: "Blog not found" });
-            }
-
-            blog.comments = formatComments(blog.comments)
-            blog.dateTime = dayjs(blog.createdAt).tz("Asia/Ho_Chi_Minh").format("MMMM Do, YYYY h:mm A")
             blog.createdAt = dayjs(blog.createdAt).fromNow()
 
             res.status(200).json(blog)
@@ -119,28 +114,56 @@ export default class blogController {
     static async getSavedBlogs(req, res) {
         try {
             const userId = req.userId
-            const user = await usersDAO.getUserById(userId)
+            const { content, user } = req.query
+            const savedBlog = await savedDAO.findSavedBlog(userId, content, user)
 
-            if (!user) {
-                return res.status(404).json({
-                    message: "User not found",
-                })
-            }
+            const data = savedBlog.map((item) => ({
+                ...item,
+                createdAt: dayjs(savedBlog.createdAt).format("D MMM YYYY")
+            }))
+            res.status(200).json(data)
+        } catch (e) {
+            res.status(500).json({ error: e.message })
+        }
+    }
 
-            const saveBlog = await blogsDAO.findSaveBlog(user)
-            console.log("saveBlog: ", saveBlog);
+    static async getBlogsFollowing(req, res) {
+        try {
+            const userId = req.userId
+            const { limit = 10, skip = 0, content } = req.query
 
-            const formattedBlogs = formatBlogs(saveBlog)
+            const followingIds = await usersDAO.findFollowingByUser(userId)
+            const data = await blogsDAO.getBlogsFollowing(content, skip, limit, followingIds)
+            const formattedBlogs = formatBlogs(data, userId)
 
             res.status(200).json(formattedBlogs)
         } catch (e) {
             res.status(500).json({ error: e.message })
         }
     }
+
+    static async updateBlog(req, res) {
+        try {
+            const { content } = req.body
+            const blogId = req.params.id
+            const { fileUrl, fileType } = req
+
+            const blog = await blogsDAO.findById(blogId)
+
+            const data = {
+                content: content ?? blog.content,
+                fileUrl: fileUrl,
+                fileType: fileType
+            }
+            await blogsDAO.updateBlog(blogId, data)
+
+            const updatedBlog = await blogsDAO.findById(blogId)
+            updatedBlog.createdAt = dayjs(updatedBlog.createdAt).fromNow()
+
+            res.json(updatedBlog)
+        } catch (e) {
+            res.status(500).json({ error: e.message })
+        }
+    }
 }
 
-const formatComments = (comments) =>
-    comments.map((comment) => ({
-        ...comment,
-        createdAt: dayjs(comment.createdAt).fromNow(),
-}))

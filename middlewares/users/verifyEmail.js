@@ -34,7 +34,7 @@ export const sendVerificationEmail = async (req, res) => {
             verificationCode: verificationCode,
             messageId: info.messageId,
             purpose: "signup"
-        })
+        })        
 
         await emailsDAO.createEmail(data)
 

@@ -9,6 +9,7 @@ import blogsDAO from './dao/blog.dao.js'
 import commentsDAO from './dao/comment.dao.js'
 import reactionsDAO from './dao/reaction.dao.js'
 import savedDAO from './dao/saved.dao.js'
+import adminDAO from './dao/admin.dao.js'
 
 async function main() {
   dotenv.config()
@@ -26,6 +27,8 @@ async function main() {
     await commentsDAO.injectDB(client)
     await reactionsDAO.injectDB(client)
     await savedDAO.injectDB(client)
+    await adminDAO.injectDB(client)
+
     app.listen(port, () => {
       console.log(`Server is running on port ${hostName}:${port}`)
     })
