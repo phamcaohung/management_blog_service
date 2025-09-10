@@ -29,7 +29,7 @@ async function main() {
     await savedDAO.injectDB(client)
     await adminDAO.injectDB(client)
 
-    app.listen(port, () => {
+    app.listen(port, '0.0.0.0', () => {
       console.log(`Server is running on port ${hostName}:${port}`)
     })
   } catch (e) {
